@@ -1,0 +1,11 @@
+name = "pulsewatch-worker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulsewatch-db"
+database_id = "32b6b2fc-d97d-4029-a7a6-44ec23e0895c"
+
+[triggers]
+crons = ["*/5 * * * *", "0 0 * * *"]

@@ -1,0 +1,14 @@
+{
+  "name": "pulsewatch",
+  "private": true,
+  "version": "2.4.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "preview": "npm run preview --workspace=apps/web",
+    "typecheck": "npm run typecheck --workspace=apps/web"
+  }
+}
