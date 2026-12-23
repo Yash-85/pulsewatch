@@ -166,8 +166,16 @@ export interface PublicStatusResponse {
 }
 
 const TOKEN_STORAGE_KEY = 'pulsewatch_token';
-const RAW_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://127.0.0.1:8787';
-export const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, '');
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  (isLocalhost
+    ? 'http://127.0.0.1:8787'
+    : 'https://pulsewatch-worker.pulsewatch-yash.workers.dev')
+).replace(/\/$/, '');
 
 export class ApiError extends Error {
   status: number;
