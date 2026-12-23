@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.wrangler
+**/.wrangler
+.dev.vars
+**/.dev.vars
+.env
+.env.local
+**/.env.local
+.git
+.github
+load-tests/__pycache__
+*.log

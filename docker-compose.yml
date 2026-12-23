@@ -1,0 +1,57 @@
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    container_name: pulsewatch-worker
+    ports:
+      - "8787:8787"
+    environment:
+      - JWT_SECRET=${JWT_SECRET:-local-dev-jwt-secret-change-me-please}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - ALERT_FROM_EMAIL=${ALERT_FROM_EMAIL:-onboarding@resend.dev}
+    volumes:
+      - ./apps/worker/src:/app/apps/worker/src
+      - ./apps/worker/migrations:/app/apps/worker/migrations
+      - ./apps/worker/wrangler.toml:/app/apps/worker/wrangler.toml
+      - worker_wrangler_state:/app/apps/worker/.wrangler
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: pulsewatch-web
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://127.0.0.1:8787
+    volumes:
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/public:/app/apps/web/public
+      - ./apps/web/index.html:/app/apps/web/index.html
+      - ./apps/web/tailwind.config.js:/app/apps/web/tailwind.config.js
+    depends_on:
+      - worker
+    restart: unless-stopped
+
+  locust:
+    image: python:3.12-slim
+    container_name: pulsewatch-locust
+    profiles:
+      - loadtest
+    ports:
+      - "8089:8089"
+    environment:
+      - STATUS_SLUG=${STATUS_SLUG:-demo}
+    volumes:
+      - ./load-tests:/mnt/locust
+    working_dir: /mnt/locust
+    command: >-
+      sh -c "pip install --no-cache-dir -r requirements.txt &&
+      locust -f locustfile.py --host http://worker:8787 --web-host 0.0.0.0 --web-port 8089"
+    depends_on:
+      - worker
+
+volumes:
+  worker_wrangler_state:
