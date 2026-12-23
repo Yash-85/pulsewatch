@@ -22,6 +22,7 @@ interface MonitorsTableProps {
   monitors: ApiMonitor[];
   searchQuery: string;
   loading?: boolean;
+  showInlineActions?: boolean;
   onToggleActive: (monitor: ApiMonitor) => Promise<void>;
   onDelete: (monitor: ApiMonitor) => Promise<void>;
   onAddClick: () => void;
@@ -38,6 +39,7 @@ export function MonitorsTable({
   monitors,
   searchQuery,
   loading = false,
+  showInlineActions = false,
   onToggleActive,
   onDelete,
   onAddClick,
@@ -243,67 +245,101 @@ export function MonitorsTable({
                       className="py-3.5 px-4 text-right whitespace-nowrap relative"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <Button
-                        variant="icon"
-                        disabled={isBusy}
-                        aria-label={`Actions for ${m.name}`}
-                        aria-expanded={openMenuId === m.id}
-                        onClick={() => setOpenMenuId((prev) => (prev === m.id ? null : m.id))}
-                      >
-                        <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-                      </Button>
-
-                      {openMenuId === m.id && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-20"
-                            onClick={() => setOpenMenuId(null)}
-                          />
-                          <div
-                            role="menu"
-                            className="absolute right-4 top-12 z-30 w-44 rounded bg-surface-elevated border border-border-strong shadow-lg p-1 flex flex-col gap-0.5 text-left"
+                      {showInlineActions ? (
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            variant="icon"
+                            disabled={isBusy}
+                            aria-label={
+                              m.is_active ? `Pause ${m.name}` : `Resume ${m.name}`
+                            }
+                            title={m.is_active ? 'Pause monitor' : 'Resume monitor'}
+                            onClick={() => void handleToggle(m)}
                           >
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                navigate(`/monitors/${m.id}`);
-                              }}
-                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm font-label text-label-md text-on-surface-muted hover:text-on-surface hover:bg-surface transition-colors"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>View Details</span>
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => handleToggle(m)}
-                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm font-label text-label-md text-on-surface-muted hover:text-on-surface hover:bg-surface transition-colors"
-                            >
-                              {m.is_active ? (
-                                <>
-                                  <Pause className="w-3.5 h-3.5" />
-                                  <span>Pause Monitor</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="w-3.5 h-3.5 text-status-up" />
-                                  <span>Resume Monitor</span>
-                                </>
-                              )}
-                            </button>
-                            <div className="my-0.5 border-t border-border" />
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => handleDelete(m)}
-                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm font-label text-label-md text-status-down hover:bg-status-down-surface transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete Monitor</span>
-                            </button>
-                          </div>
+                            {m.is_active ? (
+                              <Pause className="w-4 h-4" aria-hidden="true" />
+                            ) : (
+                              <Play className="w-4 h-4 text-status-up" aria-hidden="true" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="icon"
+                            disabled={isBusy}
+                            aria-label={`Delete ${m.name}`}
+                            title="Delete monitor"
+                            onClick={() => void handleDelete(m)}
+                            className="hover:text-status-down hover:bg-status-down-surface"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <Button
+                            variant="icon"
+                            disabled={isBusy}
+                            aria-label={`Actions for ${m.name}`}
+                            aria-expanded={openMenuId === m.id}
+                            onClick={() =>
+                              setOpenMenuId((prev) => (prev === m.id ? null : m.id))
+                            }
+                          >
+                            <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                          </Button>
+
+                          {openMenuId === m.id && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-20"
+                                onClick={() => setOpenMenuId(null)}
+                              />
+                              <div
+                                role="menu"
+                                className="absolute right-4 top-12 z-30 w-44 rounded bg-surface-elevated border border-border-strong shadow-lg p-1 flex flex-col gap-0.5 text-left"
+                              >
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    navigate(`/monitors/${m.id}`);
+                                  }}
+                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm font-label text-label-md text-on-surface-muted hover:text-on-surface hover:bg-surface transition-colors"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>View Details</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => void handleToggle(m)}
+                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm font-label text-label-md text-on-surface-muted hover:text-on-surface hover:bg-surface transition-colors"
+                                >
+                                  {m.is_active ? (
+                                    <>
+                                      <Pause className="w-3.5 h-3.5" />
+                                      <span>Pause Monitor</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Play className="w-3.5 h-3.5 text-status-up" />
+                                      <span>Resume Monitor</span>
+                                    </>
+                                  )}
+                                </button>
+                                <div className="my-0.5 border-t border-border" />
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => void handleDelete(m)}
+                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm font-label text-label-md text-status-down hover:bg-status-down-surface transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete Monitor</span>
+                                </button>
+                              </div>
+                            </>
+                          )}
                         </>
                       )}
                     </td>

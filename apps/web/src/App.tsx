@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import { OverviewPage } from './pages/OverviewPage';
+import { MonitorsPage } from './pages/MonitorsPage';
 import { MonitorDetailPage } from './pages/MonitorDetailPage';
 import { IncidentsPage } from './pages/IncidentsPage';
 import { PublicStatusPage } from './pages/PublicStatusPage';
@@ -26,7 +27,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/" element={<OverviewPage />} />
-            <Route path="/monitors" element={<Navigate to="/" replace />} />
+            <Route path="/monitors" element={<MonitorsPage />} />
             <Route path="/monitors/:id" element={<MonitorDetailPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
             <Route

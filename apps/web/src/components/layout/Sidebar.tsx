@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   BellRing,
@@ -17,7 +17,6 @@ import { useAuth } from '../../context/AuthContext';
 import { getInitials } from '../../lib/format';
 
 export function Sidebar() {
-  const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, workspace, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -25,37 +24,12 @@ export function Sidebar() {
   const statusPagePath = workspace ? `/status/${workspace.slug}` : '/status/demo';
 
   const navItems = [
-    { to: '/', label: 'Dashboard', icon: LayoutDashboard, match: (p: string) => p === '/' },
-    {
-      to: '/',
-      label: 'Monitors',
-      icon: Radio,
-      match: (p: string) => p.startsWith('/monitors'),
-    },
-    {
-      to: '/incidents',
-      label: 'Incidents',
-      icon: AlertTriangle,
-      match: (p: string) => p.startsWith('/incidents'),
-    },
-    {
-      to: statusPagePath,
-      label: 'Status Pages',
-      icon: Globe,
-      match: (p: string) => p.startsWith('/status'),
-    },
-    {
-      to: '/alerts',
-      label: 'Alerts & Integrations',
-      icon: BellRing,
-      match: (p: string) => p.startsWith('/alerts'),
-    },
-    {
-      to: '/settings',
-      label: 'Settings',
-      icon: Settings,
-      match: (p: string) => p.startsWith('/settings'),
-    },
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/monitors', label: 'Monitors', icon: Radio, end: false },
+    { to: '/incidents', label: 'Incidents', icon: AlertTriangle, end: false },
+    { to: statusPagePath, label: 'Status Pages', icon: Globe, end: false },
+    { to: '/alerts', label: 'Alerts & Integrations', icon: BellRing, end: false },
+    { to: '/settings', label: 'Settings', icon: Settings, end: false },
   ];
 
   const handleLogout = () => {
@@ -122,25 +96,26 @@ export function Sidebar() {
           {/* Primary Navigation */}
           <nav aria-label="Primary navigation" className="flex flex-col gap-1">
             {navItems.map((item) => {
-              const isActive = item.match(pathname);
               const Icon = item.icon;
               return (
-                <Link
+                <NavLink
                   key={item.label}
                   to={item.to}
+                  end={item.end}
                   onClick={() => setMobileOpen(false)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center justify-between gap-3 px-3 py-2 rounded transition-colors duration-state-change ease-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-electric-indigo ${
-                    isActive
-                      ? 'bg-primary text-on-primary'
-                      : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated'
-                  }`}
+                  className={({ isActive }) =>
+                    `flex items-center justify-between gap-3 px-3 py-2 rounded transition-colors duration-state-change ease-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-electric-indigo ${
+                      isActive
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-elevated'
+                    }`
+                  }
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden="true" />
                     <span className="font-label text-label-lg truncate">{item.label}</span>
                   </span>
-                </Link>
+                </NavLink>
               );
             })}
           </nav>
