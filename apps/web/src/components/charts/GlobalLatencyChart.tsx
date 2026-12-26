@@ -88,7 +88,7 @@ export function GlobalLatencyChart({
   return (
     <section
       aria-label="Global Response Latency"
-      className="bg-surface border border-border rounded-md p-5 flex flex-col gap-4"
+      className="bg-surface border border-border rounded-md p-4 sm:p-5 flex flex-col gap-4 min-w-0"
     >
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-baseline gap-3">
@@ -143,16 +143,16 @@ export function GlobalLatencyChart({
       </header>
 
       {loading ? (
-        <Skeleton className="w-full h-64 rounded" />
+        <Skeleton className="w-full h-56 sm:h-64 rounded" />
       ) : data.length === 0 ? (
-        <div className="w-full h-64 rounded bg-surface-muted border border-border flex flex-col items-center justify-center gap-1.5 px-4 text-center">
+        <div className="w-full h-56 sm:h-64 rounded bg-surface-muted border border-border flex flex-col items-center justify-center gap-1.5 px-4 text-center">
           <p className="font-title text-title-md text-on-surface">No telemetry recorded yet</p>
           <p className="font-body text-body-sm text-on-surface-subtle">
             Add a monitor to start collecting P50, P95, and P99 response latency curves.
           </p>
         </div>
       ) : (
-        <div className="w-full h-64 pt-2">
+        <div className="w-full h-56 sm:h-64 pt-2 min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 12, left: -12, bottom: 4 }}>
               <defs>

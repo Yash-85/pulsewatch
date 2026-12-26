@@ -74,7 +74,7 @@ export function IncidentsPage() {
         }
       />
 
-      <main className="flex-1 p-6 flex flex-col gap-6">
+      <main className="flex-1 p-4 sm:p-6 flex flex-col gap-4 sm:gap-6 min-w-0">
         {error && (
           <div
             role="alert"
@@ -87,7 +87,7 @@ export function IncidentsPage() {
 
         <section className="bg-surface border border-border rounded-md overflow-hidden">
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[640px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-border bg-surface-muted">
                   <th

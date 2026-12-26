@@ -93,7 +93,7 @@ export function MonitorsPage() {
               />
             </Button>
 
-            <div className="relative flex-1 sm:flex-initial sm:w-64">
+            <div className="relative min-w-[160px] flex-1 sm:flex-initial sm:w-64">
               <Search
                 className="w-3.5 h-3.5 text-on-surface-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
@@ -116,7 +116,7 @@ export function MonitorsPage() {
         }
       />
 
-      <main className="flex-1 p-6 flex flex-col gap-6">
+      <main className="flex-1 p-4 sm:p-6 flex flex-col gap-4 sm:gap-6 min-w-0">
         {error && (
           <div
             role="alert"

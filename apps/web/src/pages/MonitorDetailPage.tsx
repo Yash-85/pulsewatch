@@ -151,10 +151,10 @@ export function MonitorDetailPage() {
           left={
             <div className="flex flex-col gap-1">
               <Link
-                to="/"
+                to="/monitors"
                 className="font-label text-label-md text-on-surface-muted hover:text-on-surface"
               >
-                ← Back to Dashboard
+                ← Back to Monitors
               </Link>
               <h1 className="font-headline text-headline-lg text-on-surface">Monitor Unavailable</h1>
             </div>
@@ -177,7 +177,7 @@ export function MonitorDetailPage() {
           <div className="flex flex-col gap-1.5">
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-on-surface-muted">
               <Link
-                to="/"
+                to="/monitors"
                 className="font-label text-label-md text-on-surface-muted hover:text-on-surface transition-colors duration-state-change"
               >
                 Monitors
@@ -262,11 +262,11 @@ export function MonitorDetailPage() {
         }
       />
 
-      <main className="flex-1 p-6 flex flex-col gap-6">
+      <main className="flex-1 p-4 sm:p-6 flex flex-col gap-4 sm:gap-6 min-w-0">
         {/* Stats Strip */}
         <section
           aria-label="Monitor key metrics"
-          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
+          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 items-stretch"
         >
           <Card padding="sm" className="h-full flex flex-col justify-between gap-2.5">
             <header className="flex items-center justify-between gap-2">

@@ -87,7 +87,7 @@ export function MonitorsTable({
       aria-label="Monitored APIs"
       className="bg-surface border border-border rounded-md overflow-visible flex flex-col"
     >
-      <header className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <header className="px-4 sm:px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <h2 className="font-title text-title-lg text-on-surface">Monitored APIs</h2>
           {!loading && (
@@ -108,7 +108,7 @@ export function MonitorsTable({
       </header>
 
       <div className="w-full overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full min-w-[740px] text-left border-collapse">
           <thead>
             <tr className="border-b border-border bg-surface-muted">
               <th scope="col" className="py-3 px-4 font-label text-label-md text-on-surface-muted">

@@ -30,7 +30,7 @@ export function SegmentedControl<T extends string>({
     <div
       role={mode === 'tabs' ? 'tablist' : 'group'}
       aria-label={ariaLabel}
-      className={`inline-flex items-center p-1 rounded ${trackBg} border border-border gap-1`}
+      className={`inline-flex items-center p-1 rounded ${trackBg} border border-border gap-1 max-w-full overflow-x-auto`}
     >
       {options.map((opt) => {
         const isActive = opt.value === value;

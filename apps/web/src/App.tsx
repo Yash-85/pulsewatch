@@ -6,6 +6,7 @@ import { OverviewPage } from './pages/OverviewPage';
 import { MonitorsPage } from './pages/MonitorsPage';
 import { MonitorDetailPage } from './pages/MonitorDetailPage';
 import { IncidentsPage } from './pages/IncidentsPage';
+import { StatusPagesPage } from './pages/StatusPagesPage';
 import { PublicStatusPage } from './pages/PublicStatusPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { LoginPage } from './pages/LoginPage';
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/monitors" element={<MonitorsPage />} />
             <Route path="/monitors/:id" element={<MonitorDetailPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
+            <Route path="/status-pages" element={<StatusPagesPage />} />
             <Route
               path="/alerts"
               element={
