@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Loader2, MoreHorizontal, Pause, Play, Plus, Radio, Trash2, Zap } from 'lucide-react';
+import {
+  Eye,
+  Loader2,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Plus,
+  Sparkles,
+  Trash2,
+  Zap,
+} from 'lucide-react';
 import type { ApiMonitor } from '../../lib/api';
 import { formatRelativeTime } from '../../lib/format';
 import { MethodBadge, StatusBadge, type BadgeStatus } from '../ui/Badge';
@@ -24,7 +34,9 @@ interface MonitorsTableProps {
   loading?: boolean;
   showInlineActions?: boolean;
   pingingId?: string | null;
+  loadingSamples?: boolean;
   onPing?: (monitor: ApiMonitor) => Promise<void>;
+  onLoadSamples?: () => Promise<void>;
   onToggleActive: (monitor: ApiMonitor) => Promise<void>;
   onDelete: (monitor: ApiMonitor) => Promise<void>;
   onAddClick: () => void;
@@ -43,7 +55,9 @@ export function MonitorsTable({
   loading = false,
   showInlineActions = false,
   pingingId = null,
+  loadingSamples = false,
   onPing,
+  onLoadSamples,
   onToggleActive,
   onDelete,
   onAddClick,
@@ -394,21 +408,49 @@ export function MonitorsTable({
       </div>
 
       {!loading && monitors.length === 0 && (
-        <div className="py-12 px-6 flex flex-col items-center justify-center gap-3 text-center">
-          <span className="w-10 h-10 rounded-full bg-electric-indigo-surface border border-electric-indigo/40 flex items-center justify-center text-electric-indigo">
-            <Radio className="w-5 h-5" aria-hidden="true" />
+        <div className="py-12 px-6 flex flex-col items-center justify-center gap-4 text-center">
+          <span className="w-11 h-11 rounded-full bg-electric-indigo-surface border border-electric-indigo/40 flex items-center justify-center text-electric-indigo shadow-logo-glow">
+            <Sparkles className="w-5 h-5" aria-hidden="true" />
           </span>
-          <div className="flex flex-col gap-1">
-            <p className="font-title text-title-md text-on-surface">No monitors yet</p>
-            <p className="font-body text-body-sm text-on-surface-muted max-w-sm">
-              Add your first HTTP endpoint to begin tracking uptime, latency percentiles, and
-              automated incident alerts.
+          <div className="flex flex-col gap-1.5 max-w-md">
+            <p className="font-headline text-title-lg text-on-surface">
+              Start monitoring in one click
+            </p>
+            <p className="font-body text-body-sm text-on-surface-muted">
+              Load 3 reliable starter endpoints (<span className="text-on-surface">PulseWatch Web</span>,{' '}
+              <span className="text-on-surface">JSONPlaceholder API</span>, and{' '}
+              <span className="text-on-surface">DummyJSON Health</span>) with immediate live pings,
+              or add your own custom endpoint.
             </p>
           </div>
-          <Button variant="primary" size="sm" onClick={onAddClick}>
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Add Monitor</span>
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {onLoadSamples && (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={loadingSamples}
+                onClick={() => void onLoadSamples()}
+              >
+                {loadingSamples ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {loadingSamples ? 'Loading & pinging samples...' : 'Load Sample Monitors'}
+                </span>
+              </Button>
+            )}
+            <Button
+              variant={onLoadSamples ? 'secondary' : 'primary'}
+              size="sm"
+              disabled={loadingSamples}
+              onClick={onAddClick}
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add Custom Monitor</span>
+            </Button>
+          </div>
         </div>
       )}
 

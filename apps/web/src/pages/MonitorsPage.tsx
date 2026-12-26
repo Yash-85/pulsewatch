@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Plus, RefreshCw, Search } from 'lucide-react';
-import { ApiError, monitorsApi, type ApiMonitor, type CreateMonitorInput } from '../lib/api';
+import { AlertCircle, Loader2, Plus, RefreshCw, Search, Sparkles } from 'lucide-react';
+import {
+  ApiError,
+  loadSampleMonitors,
+  monitorsApi,
+  type ApiMonitor,
+  type CreateMonitorInput,
+} from '../lib/api';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui/Button';
 import { MonitorsTable } from '../components/monitors/MonitorsTable';
 import { AddMonitorModal } from '../components/monitors/AddMonitorModal';
 import { PingResultToast, type PingToastState } from '../components/ui/PingResultToast';
+import { NoticeToast, type NoticeToastState } from '../components/ui/NoticeToast';
 
 const AUTO_REFRESH_MS = 30_000;
 
@@ -18,6 +25,8 @@ export function MonitorsPage() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [pingingId, setPingingId] = useState<string | null>(null);
   const [pingToast, setPingToast] = useState<PingToastState | null>(null);
+  const [loadingSamples, setLoadingSamples] = useState(false);
+  const [noticeToast, setNoticeToast] = useState<NoticeToastState | null>(null);
 
   const loadMonitors = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
@@ -64,6 +73,27 @@ export function MonitorsPage() {
   const handleDeleteMonitor = async (monitor: ApiMonitor) => {
     await monitorsApi.remove(monitor.id);
     await loadMonitors(false);
+  };
+
+  const handleLoadSamples = async () => {
+    setLoadingSamples(true);
+    try {
+      const res = await loadSampleMonitors();
+      setPingToast(null);
+      setNoticeToast({
+        tone: res.created.length > 0 ? 'success' : 'info',
+        message: res.message,
+      });
+      await loadMonitors(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return;
+      setNoticeToast({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to load sample monitors.',
+      });
+    } finally {
+      setLoadingSamples(false);
+    }
   };
 
   const handlePingMonitor = async (monitor: ApiMonitor) => {
@@ -134,6 +164,24 @@ export function MonitorsPage() {
               />
             </div>
 
+            {!loading && monitors.length < 3 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={loadingSamples}
+                onClick={() => void handleLoadSamples()}
+              >
+                {loadingSamples ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-electric-indigo" aria-hidden="true" />
+                )}
+                <span>
+                  {loadingSamples ? 'Loading & pinging samples...' : 'Load Samples'}
+                </span>
+              </Button>
+            )}
+
             <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Add Monitor</span>
@@ -164,7 +212,9 @@ export function MonitorsPage() {
           loading={loading}
           showInlineActions
           pingingId={pingingId}
+          loadingSamples={loadingSamples}
           onPing={handlePingMonitor}
+          onLoadSamples={handleLoadSamples}
           onToggleActive={handleToggleActive}
           onDelete={handleDeleteMonitor}
           onAddClick={() => setAddModalOpen(true)}
@@ -172,6 +222,7 @@ export function MonitorsPage() {
       </main>
 
       <PingResultToast toast={pingToast} onDismiss={() => setPingToast(null)} />
+      <NoticeToast toast={noticeToast} onDismiss={() => setNoticeToast(null)} />
 
       {addModalOpen && (
         <AddMonitorModal

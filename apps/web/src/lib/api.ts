@@ -88,6 +88,12 @@ export interface PingMonitorResponse {
   errorMessage: string | null;
 }
 
+export interface LoadSamplesResponse {
+  created: BaseMonitor[];
+  skipped: number;
+  message: string;
+}
+
 export interface ApiCheckLog {
   id: string;
   monitor_id: string;
@@ -327,6 +333,11 @@ export const monitorsApi = {
       method: 'DELETE',
     }),
 
+  loadSamples: () =>
+    apiRequest<LoadSamplesResponse>('/api/monitors/samples', {
+      method: 'POST',
+    }),
+
   ping: (id: string) =>
     apiRequest<PingMonitorResponse>(`/api/monitors/${encodeURIComponent(id)}/ping`, {
       method: 'POST',
@@ -337,6 +348,9 @@ export const monitorsApi = {
       `/api/monitors/${encodeURIComponent(id)}/metrics?range=${encodeURIComponent(range)}`
     ),
 };
+
+export const loadSampleMonitors = (): Promise<LoadSamplesResponse> =>
+  monitorsApi.loadSamples();
 
 export const incidentsApi = {
   list: (status?: 'open' | 'resolved') => {

@@ -13,6 +13,34 @@ monitorRoutes.use('*', authMiddleware);
 
 const httpMethodEnum = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']);
 
+const SAMPLE_MONITORS = [
+  {
+    name: 'PulseWatch Web',
+    url: 'https://pulsewatch-chv.pages.dev',
+    method: 'GET' as const,
+    expected_status: 200,
+    timeout_ms: 10000,
+  },
+  {
+    name: 'JSONPlaceholder API',
+    url: 'https://jsonplaceholder.typicode.com/posts/1',
+    method: 'GET' as const,
+    expected_status: 200,
+    timeout_ms: 10000,
+  },
+  {
+    name: 'DummyJSON Health',
+    url: 'https://dummyjson.com/test',
+    method: 'GET' as const,
+    expected_status: 200,
+    timeout_ms: 10000,
+  },
+];
+
+function normalizeUrlForDedup(url: string): string {
+  return url.trim().toLowerCase().replace(/\/+$/, '');
+}
+
 const createMonitorSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters.').max(100),
   url: z.string().trim().url('URL must be a valid http(s) URL.').max(2048),
@@ -232,6 +260,101 @@ monitorRoutes.post('/', async (c) => {
     },
     201
   );
+});
+
+// POST /api/monitors/samples — seed 3 reliable starter monitors with live initial pings
+monitorRoutes.post('/samples', async (c) => {
+  const workspaceId = c.get('workspaceId');
+
+  const existingRes = await c.env.DB.prepare(
+    `SELECT url FROM monitors WHERE workspace_id = ?1`
+  )
+    .bind(workspaceId)
+    .all<{ url: string }>();
+
+  const existingUrls = new Set(
+    (existingRes.results || []).map((row) => normalizeUrlForDedup(row.url))
+  );
+
+  const toCreate = SAMPLE_MONITORS.filter(
+    (sample) => !existingUrls.has(normalizeUrlForDedup(sample.url))
+  );
+  const skipped = SAMPLE_MONITORS.length - toCreate.length;
+
+  if (toCreate.length === 0) {
+    return c.json(
+      {
+        created: [],
+        skipped,
+        message: 'Sample monitors are already loaded',
+      },
+      200
+    );
+  }
+
+  const insertedIds: string[] = [];
+  const insertStatements = toCreate.map((sample) => {
+    const id = generateId();
+    insertedIds.push(id);
+    return c.env.DB.prepare(
+      `INSERT INTO monitors (id, workspace_id, name, url, method, expected_status, timeout_ms, is_active)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1)`
+    ).bind(
+      id,
+      workspaceId,
+      sample.name,
+      sample.url,
+      sample.method,
+      sample.expected_status,
+      sample.timeout_ms
+    );
+  });
+
+  await c.env.DB.batch(insertStatements);
+
+  const placeholders = insertedIds.map((_, i) => `?${i + 1}`).join(', ');
+  const { results: createdRows } = await c.env.DB.prepare(
+    `SELECT id, workspace_id, name, url, method, expected_status, timeout_ms, is_active, last_status, last_checked_at, created_at
+     FROM monitors
+     WHERE id IN (${placeholders})`
+  )
+    .bind(...insertedIds)
+    .all<MonitorRow>();
+
+  const selfHost = (() => {
+    try {
+      return new URL(c.req.url).hostname;
+    } catch {
+      return undefined;
+    }
+  })();
+
+  await Promise.allSettled(
+    (createdRows || []).map((monitor) =>
+      checkSingleMonitor(c.env.DB, c.env, monitor, { selfHost })
+    )
+  );
+
+  const { results: updatedRows } = await c.env.DB.prepare(
+    `SELECT id, workspace_id, name, url, method, expected_status, timeout_ms, is_active, last_status, last_checked_at, created_at
+     FROM monitors
+     WHERE id IN (${placeholders})
+     ORDER BY created_at ASC`
+  )
+    .bind(...insertedIds)
+    .all<MonitorRow>();
+
+  const created = (updatedRows || []).map((m) => ({
+    ...m,
+    is_active: m.is_active === 1,
+  }));
+
+  const message =
+    skipped === 0
+      ? `Loaded ${created.length} sample monitors with live pings!`
+      : `Loaded ${created.length} sample ${created.length === 1 ? 'monitor' : 'monitors'} with live pings! (${skipped} already existed)`;
+
+  return c.json({ created, skipped, message }, 201);
 });
 
 // PATCH /api/monitors/:id

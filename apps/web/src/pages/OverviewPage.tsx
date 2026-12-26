@@ -3,6 +3,7 @@ import { AlertCircle, Plus, RefreshCw, Search } from 'lucide-react';
 import {
   ApiError,
   incidentsApi,
+  loadSampleMonitors,
   monitorsApi,
   type ApiMonitor,
   type CreateMonitorInput,
@@ -18,6 +19,7 @@ import { GlobalLatencyChart } from '../components/charts/GlobalLatencyChart';
 import { MonitorsTable } from '../components/monitors/MonitorsTable';
 import { AddMonitorModal } from '../components/monitors/AddMonitorModal';
 import { PingResultToast, type PingToastState } from '../components/ui/PingResultToast';
+import { NoticeToast, type NoticeToastState } from '../components/ui/NoticeToast';
 
 const AUTO_REFRESH_MS = 30_000;
 
@@ -32,6 +34,8 @@ export function OverviewPage() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [pingingId, setPingingId] = useState<string | null>(null);
   const [pingToast, setPingToast] = useState<PingToastState | null>(null);
+  const [loadingSamples, setLoadingSamples] = useState(false);
+  const [noticeToast, setNoticeToast] = useState<NoticeToastState | null>(null);
 
   const loadData = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
@@ -115,6 +119,27 @@ export function OverviewPage() {
   const handleDeleteMonitor = async (monitor: ApiMonitor) => {
     await monitorsApi.remove(monitor.id);
     await loadData(false);
+  };
+
+  const handleLoadSamples = async () => {
+    setLoadingSamples(true);
+    try {
+      const res = await loadSampleMonitors();
+      setPingToast(null);
+      setNoticeToast({
+        tone: res.created.length > 0 ? 'success' : 'info',
+        message: res.message,
+      });
+      await loadData(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return;
+      setNoticeToast({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to load sample monitors.',
+      });
+    } finally {
+      setLoadingSamples(false);
+    }
   };
 
   const handlePingMonitor = async (monitor: ApiMonitor) => {
@@ -327,7 +352,9 @@ export function OverviewPage() {
           searchQuery={searchQuery}
           loading={loading}
           pingingId={pingingId}
+          loadingSamples={loadingSamples}
           onPing={handlePingMonitor}
+          onLoadSamples={handleLoadSamples}
           onToggleActive={handleToggleActive}
           onDelete={handleDeleteMonitor}
           onAddClick={() => setAddModalOpen(true)}
@@ -335,6 +362,7 @@ export function OverviewPage() {
       </main>
 
       <PingResultToast toast={pingToast} onDismiss={() => setPingToast(null)} />
+      <NoticeToast toast={noticeToast} onDismiss={() => setNoticeToast(null)} />
 
       {addModalOpen && (
         <AddMonitorModal
