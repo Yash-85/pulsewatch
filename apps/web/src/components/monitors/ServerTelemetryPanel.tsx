@@ -24,7 +24,10 @@ import {
 import type { ServerTelemetry, TelemetryHistoryPoint } from '../../lib/api';
 import { formatUtcDateTime, formatUtcShortLabel } from '../../lib/format';
 import { Button } from '../ui/Button';
+import { SegmentedControl } from '../ui/SegmentedControl';
 import { Skeleton } from '../ui/Skeleton';
+
+type SnippetTab = 'json' | 'node' | 'python';
 
 interface ServerTelemetryPanelProps {
   latestTelemetry?: ServerTelemetry | null;
@@ -32,14 +35,73 @@ interface ServerTelemetryPanelProps {
   loading?: boolean;
 }
 
-const SAMPLE_TELEMETRY_JSON = `{
+const SNIPPET_TABS: { value: SnippetTab; label: string }[] = [
+  { value: 'json', label: 'JSON Schema' },
+  { value: 'node', label: 'Node.js (Express)' },
+  { value: 'python', label: 'Python (FastAPI)' },
+];
+
+const SNIPPETS: Record<SnippetTab, { header: string; code: string }> = {
+  json: {
+    header: 'GET /health — 200 OK (application/json)',
+    code: `{
   "status": "ok",
   "cpu_percent": 32,
   "memory_percent": 46,
   "disk_percent": 51,
   "active_users": 140,
   "db_latency_ms": 24
-}`;
+}`,
+  },
+  node: {
+    header: 'health.ts — Express + built-in os module',
+    code: `import os from 'node:os';
+import express from 'express';
+
+const app = express();
+
+app.get('/health', async (_req, res) => {
+  const cpus = os.cpus().length || 1;
+  const cpuPercent = Math.min(100, Math.round((os.loadavg()[0] / cpus) * 100));
+  const memoryPercent = Math.round(((os.totalmem() - os.freemem()) / os.totalmem()) * 100);
+
+  const dbStart = performance.now();
+  // await db.query('SELECT 1');
+  const dbLatencyMs = Math.round(performance.now() - dbStart);
+
+  res.json({
+    status: 'ok',
+    cpu_percent: cpuPercent,
+    memory_percent: memoryPercent,
+    active_users: 0, // replace with your live session count
+    db_latency_ms: dbLatencyMs,
+  });
+});`,
+  },
+  python: {
+    header: 'main.py — FastAPI + psutil',
+    code: `import time
+import psutil
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/health")
+async def health():
+    db_start = time.perf_counter()
+    # await db.execute("SELECT 1")
+    db_latency_ms = round((time.perf_counter() - db_start) * 1000)
+
+    return {
+        "status": "ok",
+        "cpu_percent": psutil.cpu_percent(interval=0.1),
+        "memory_percent": psutil.virtual_memory().percent,
+        "disk_percent": psutil.disk_usage("/").percent,
+        "active_users": 0,  # replace with your live session count
+        "db_latency_ms": db_latency_ms,
+    }`,
+  },
+};
 
 function getPercentTone(pct: number): { text: string; bar: string; border: string } {
   if (pct >= 85) {
@@ -120,11 +182,14 @@ export function ServerTelemetryPanel({
   loading = false,
 }: ServerTelemetryPanelProps) {
   const [guideOpen, setGuideOpen] = useState(false);
+  const [activeSnippet, setActiveSnippet] = useState<SnippetTab>('json');
   const [copied, setCopied] = useState(false);
+
+  const currentSnippet = SNIPPETS[activeSnippet];
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(SAMPLE_TELEMETRY_JSON);
+      await navigator.clipboard.writeText(currentSnippet.code);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -186,27 +251,41 @@ export function ServerTelemetryPanel({
               gauges and Layer 2 scaling advice:
             </p>
 
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SegmentedControl
+                options={SNIPPET_TABS}
+                value={activeSnippet}
+                onChange={(tab) => {
+                  setActiveSnippet(tab);
+                  setCopied(false);
+                }}
+                ariaLabel="Telemetry integration snippet language"
+                mode="tabs"
+                tone="muted"
+              />
+            </div>
+
             <div className="relative rounded bg-surface-muted border border-border overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                <span className="font-mono text-mono-xs text-on-surface-subtle">
-                  GET /health — 200 OK (application/json)
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border">
+                <span className="font-mono text-mono-xs text-on-surface-subtle truncate">
+                  {currentSnippet.header}
                 </span>
                 <Button variant="secondary" size="sm" onClick={() => void handleCopy()}>
                   {copied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-status-up" aria-hidden="true" />
-                      <span>Copied</span>
+                      <span>Copied!</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5 text-on-surface-muted" aria-hidden="true" />
-                      <span>Copy JSON</span>
+                      <span>Copy</span>
                     </>
                   )}
                 </Button>
               </div>
               <pre className="p-3.5 font-mono text-mono-xs text-on-surface overflow-x-auto leading-relaxed">
-                {SAMPLE_TELEMETRY_JSON}
+                {currentSnippet.code}
               </pre>
             </div>
           </div>
