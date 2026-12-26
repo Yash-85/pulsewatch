@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { authMiddleware } from '../middleware/auth';
+import { analyzeIncident } from '../services/diagnostics';
 import type { AppEnv, IncidentWithMonitorRow } from '../types';
 
 const incidentRoutes = new Hono<AppEnv>();
@@ -42,7 +43,12 @@ incidentRoutes.get('/', async (c) => {
     : stmt.bind(bindings[0])
   ).all<IncidentWithMonitorRow>();
 
-  return c.json({ incidents: results || [] });
+  const incidents = (results || []).map((inc) => ({
+    ...inc,
+    diagnosis: analyzeIncident(inc),
+  }));
+
+  return c.json({ incidents });
 });
 
 export default incidentRoutes;

@@ -87,7 +87,7 @@ export function IncidentsPage() {
 
         <section className="bg-surface border border-border rounded-md overflow-hidden">
           <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left border-collapse">
+            <table className="w-full min-w-[780px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-border bg-surface-muted">
                   <th
@@ -106,7 +106,7 @@ export function IncidentsPage() {
                     scope="col"
                     className="py-3 px-4 font-label text-label-md text-on-surface-muted"
                   >
-                    Cause
+                    Diagnosis &amp; Recommended Fix
                   </th>
                   <th
                     scope="col"
@@ -174,10 +174,36 @@ export function IncidentsPage() {
                           {inc.monitor_url}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-body text-body-sm text-on-surface">
-                          {inc.cause || 'Endpoint unreachable'}
-                        </span>
+                      <td className="py-3.5 px-4 max-w-md">
+                        <div className="flex flex-col gap-1.5">
+                          {inc.diagnosis && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-sm border font-mono text-mono-xs ${
+                                  inc.diagnosis.severity === 'critical'
+                                    ? 'bg-status-down-surface border-status-down/35 text-status-down'
+                                    : inc.diagnosis.severity === 'warning'
+                                      ? 'bg-status-degraded-surface border-status-degraded/35 text-status-degraded'
+                                      : 'bg-status-up-surface border-status-up/35 text-status-up'
+                                }`}
+                              >
+                                {inc.diagnosis.category}
+                              </span>
+                              <span className="font-label text-label-sm text-on-surface-subtle">
+                                {inc.diagnosis.resourceFocus}
+                              </span>
+                            </div>
+                          )}
+                          <p className="font-body text-body-sm text-on-surface">
+                            {inc.diagnosis?.likelyCause || inc.cause || 'Endpoint unreachable'}
+                          </p>
+                          {inc.diagnosis?.recommendations[0] && (
+                            <p className="font-body text-body-sm text-on-surface-muted">
+                              <span className="text-electric-indigo font-medium">Fix:</span>{' '}
+                              {inc.diagnosis.recommendations[0]}
+                            </p>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className="font-mono text-mono-xs text-on-surface-muted tabular-nums">

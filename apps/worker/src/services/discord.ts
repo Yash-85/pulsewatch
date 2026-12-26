@@ -22,6 +22,8 @@ export type DiscordAlertPayload =
       statusCode: number | null;
       errorMessage?: string | null;
       latencyMs?: number | null;
+      likelyCause?: string | null;
+      topRecommendation?: string | null;
       timestamp: string;
     }
   | {
@@ -124,20 +126,40 @@ function buildDiscordEmbed(payload: DiscordAlertPayload) {
         ? `HTTP ${payload.statusCode}`
         : 'Endpoint unreachable';
 
+    const fields = [
+      { name: 'URL', value: `\`${payload.monitorUrl}\``, inline: false },
+      { name: 'HTTP Status / Error', value: statusText, inline: true },
+      {
+        name: 'Latency',
+        value:
+          payload.latencyMs !== null && payload.latencyMs !== undefined
+            ? `${payload.latencyMs} ms`
+            : '—',
+        inline: true,
+      },
+      { name: 'Timestamp', value: payload.timestamp, inline: true },
+    ];
+
+    if (payload.likelyCause) {
+      fields.push({
+        name: 'Likely Cause',
+        value: payload.likelyCause.slice(0, 1000),
+        inline: false,
+      });
+    }
+    if (payload.topRecommendation) {
+      fields.push({
+        name: 'Top Recommendation',
+        value: payload.topRecommendation.slice(0, 1000),
+        inline: false,
+      });
+    }
+
     return {
       title: `🔴 Monitor Down: ${payload.monitorName}`,
       description: `An incident was opened for **${payload.workspaceName}**. [View Public Status Page](${statusUrl})`,
       color: DISCORD_COLOR_DOWN,
-      fields: [
-        { name: 'URL', value: `\`${payload.monitorUrl}\``, inline: false },
-        { name: 'HTTP Status / Error', value: statusText, inline: true },
-        {
-          name: 'Latency',
-          value: payload.latencyMs !== null && payload.latencyMs !== undefined ? `${payload.latencyMs} ms` : '—',
-          inline: true,
-        },
-        { name: 'Timestamp', value: payload.timestamp, inline: true },
-      ],
+      fields,
       footer: { text: 'PulseWatch Monitoring' },
       timestamp: isoTimestamp,
     };

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth';
 import { checkSingleMonitor } from '../services/checker';
+import { analyzeMonitorHealth } from '../services/diagnostics';
 import type { AppEnv, CheckRow, IncidentRow, MetricsRange, MonitorRow } from '../types';
 import { generateId } from '../utils/crypto';
 import { validateMonitorUrl } from '../utils/ssrf';
@@ -492,6 +493,45 @@ monitorRoutes.delete('/:id', async (c) => {
   return c.json({ deleted: true, id });
 });
 
+// GET /api/monitors/:id — monitor detail with root-cause diagnosis
+monitorRoutes.get('/:id', async (c) => {
+  const workspaceId = c.get('workspaceId');
+  const id = c.req.param('id');
+
+  const monitor = await c.env.DB.prepare(
+    `SELECT id, workspace_id, name, url, method, expected_status, timeout_ms, is_active, last_status, last_checked_at, created_at
+     FROM monitors
+     WHERE id = ?1 AND workspace_id = ?2
+     LIMIT 1`
+  )
+    .bind(id, workspaceId)
+    .first<MonitorRow>();
+
+  if (!monitor) {
+    return c.json({ error: 'Monitor not found.' }, 404);
+  }
+
+  const { results: recentRows } = await c.env.DB.prepare(
+    `SELECT id, monitor_id, status_code, latency_ms, is_up, error_message, checked_at
+     FROM checks
+     WHERE monitor_id = ?1
+     ORDER BY checked_at DESC
+     LIMIT 24`
+  )
+    .bind(id)
+    .all<CheckRow>();
+
+  const recentChecks = recentRows || [];
+  const latestCheck = recentChecks[0] ?? null;
+  const diagnosis = analyzeMonitorHealth(latestCheck, recentChecks);
+
+  return c.json({
+    monitor: { ...monitor, is_active: monitor.is_active === 1 },
+    latestCheck: latestCheck ? { ...latestCheck, is_up: latestCheck.is_up === 1 } : null,
+    diagnosis,
+  });
+});
+
 // GET /api/monitors/:id/metrics?range=24h|7d|30d
 monitorRoutes.get('/:id/metrics', async (c) => {
   const workspaceId = c.get('workspaceId');
@@ -556,9 +596,14 @@ monitorRoutes.get('/:id/metrics', async (c) => {
       ? Math.round(latenciesSorted.reduce((sum, v) => sum + v, 0) / totalChecks)
       : null;
 
+  const recentList = recentChecksRes.results || [];
+  const latestCheck = recentList[0] ?? null;
+  const diagnosis = analyzeMonitorHealth(latestCheck, recentList);
+
   return c.json({
     range,
     monitor: { ...monitor, is_active: monitor.is_active === 1 },
+    diagnosis,
     summary: {
       totalChecks,
       upChecks,

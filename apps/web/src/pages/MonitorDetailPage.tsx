@@ -29,6 +29,7 @@ import {
 } from '../components/charts/MonitorLatencyChart';
 import { HealthChecksTable } from '../components/monitors/HealthChecksTable';
 import { IncidentTimeline } from '../components/monitors/IncidentTimeline';
+import { RootCauseAdvisorCard } from '../components/monitors/RootCauseAdvisorCard';
 import { AddMonitorModal } from '../components/monitors/AddMonitorModal';
 import { PingResultToast, type PingToastState } from '../components/ui/PingResultToast';
 
@@ -411,6 +412,9 @@ export function MonitorDetailPage() {
           p95={data?.summary.p95 ?? null}
           p99={data?.summary.p99 ?? null}
         />
+
+        {/* Root-Cause & Scaling Advisor */}
+        <RootCauseAdvisorCard diagnosis={data?.diagnosis} loading={loading} />
 
         {/* 60% / 40% Split: Recent Check Logs & Incident Timeline */}
         <section

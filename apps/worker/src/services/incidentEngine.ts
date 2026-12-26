@@ -1,5 +1,6 @@
 import type { Env, IncidentRow, MonitorLastStatus, MonitorRow } from '../types';
 import { generateId } from '../utils/crypto';
+import { analyzeIncident } from './diagnostics';
 import { sendDiscordAlert } from './discord';
 import { sendIncidentAlert } from './notifier';
 
@@ -117,6 +118,7 @@ export async function handleStateTransition(
       ];
 
       if (ctx.discord_webhook_url && ctx.discord_enabled === 1) {
+        const diagnosis = analyzeIncident({ cause, status: 'open' });
         deliveries.push(
           sendDiscordAlert(ctx.discord_webhook_url, {
             type: 'down',
@@ -127,6 +129,8 @@ export async function handleStateTransition(
             statusCode,
             errorMessage: cause,
             latencyMs,
+            likelyCause: diagnosis.likelyCause,
+            topRecommendation: diagnosis.recommendations[0] ?? null,
             timestamp: checkedAt,
           })
         );

@@ -133,15 +133,27 @@ export interface ApiIncident {
   cause: string | null;
 }
 
+export type DiagnosisSeverity = 'healthy' | 'warning' | 'critical';
+
+export interface MonitorDiagnosis {
+  category: string;
+  severity: DiagnosisSeverity;
+  likelyCause: string;
+  resourceFocus: string;
+  recommendations: string[];
+}
+
 export interface ApiIncidentWithMonitor extends ApiIncident {
   monitor_name: string;
   monitor_url: string;
   monitor_method: HttpMethod;
+  diagnosis?: MonitorDiagnosis;
 }
 
 export interface MonitorMetricsResponse {
   range: MetricsRange;
   monitor: BaseMonitor;
+  diagnosis?: MonitorDiagnosis;
   summary: {
     totalChecks: number;
     upChecks: number;
@@ -362,6 +374,13 @@ export const monitorsApi = {
     apiRequest<PingMonitorResponse>(`/api/monitors/${encodeURIComponent(id)}/ping`, {
       method: 'POST',
     }),
+
+  getById: (id: string) =>
+    apiRequest<{
+      monitor: BaseMonitor;
+      latestCheck: ApiCheckLog | null;
+      diagnosis: MonitorDiagnosis;
+    }>(`/api/monitors/${encodeURIComponent(id)}`),
 
   metrics: (id: string, range: MetricsRange = '24h') =>
     apiRequest<MonitorMetricsResponse>(
