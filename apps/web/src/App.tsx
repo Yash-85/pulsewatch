@@ -7,6 +7,7 @@ import { MonitorsPage } from './pages/MonitorsPage';
 import { MonitorDetailPage } from './pages/MonitorDetailPage';
 import { IncidentsPage } from './pages/IncidentsPage';
 import { StatusPagesPage } from './pages/StatusPagesPage';
+import { AlertsPage } from './pages/AlertsPage';
 import { PublicStatusPage } from './pages/PublicStatusPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { LoginPage } from './pages/LoginPage';
@@ -32,15 +33,7 @@ export default function App() {
             <Route path="/monitors/:id" element={<MonitorDetailPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/status-pages" element={<StatusPagesPage />} />
-            <Route
-              path="/alerts"
-              element={
-                <PlaceholderPage
-                  title="Alerts & Integrations"
-                  description="Email alerts are powered by Resend or console logging in local dev."
-                />
-              }
-            />
+            <Route path="/alerts" element={<AlertsPage />} />
             <Route
               path="/settings"
               element={

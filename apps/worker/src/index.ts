@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import alertRoutes from './routes/alerts';
 import authRoutes from './routes/auth';
 import incidentRoutes from './routes/incidents';
 import monitorRoutes from './routes/monitors';
@@ -86,6 +87,7 @@ app.get('/api/health', async (c) => {
 
 // Mount routes
 app.route('/api/auth', authRoutes);
+app.route('/api/alerts', alertRoutes);
 app.route('/api/monitors', monitorRoutes);
 app.route('/api/incidents', incidentRoutes);
 app.route('/api/public/status', statusRoutes);

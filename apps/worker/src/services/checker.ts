@@ -238,6 +238,7 @@ export async function checkSingleMonitor(
       previousStatus: monitor.last_status,
       isUp: result.isUp,
       statusCode: result.statusCode,
+      latencyMs: result.latencyMs,
       errorMessage: result.errorMessage,
       checkedAt: result.checkedAt,
     }
@@ -350,6 +351,7 @@ export async function runScheduledChecks(env: Env): Promise<ScheduledCheckSummar
         previousStatus: monitor.last_status,
         isUp: result.isUp,
         statusCode: result.statusCode,
+        latencyMs: result.latencyMs,
         errorMessage: result.errorMessage,
         checkedAt: result.checkedAt,
       })

@@ -88,6 +88,26 @@ export interface PingMonitorResponse {
   errorMessage: string | null;
 }
 
+export interface DiscordAlertSettings {
+  configured: boolean;
+  enabled: boolean;
+  maskedUrl: string | null;
+  updatedAt: string | null;
+}
+
+export interface EmailAlertSettings {
+  configured: boolean;
+  provider: 'resend' | 'console';
+  recipientEmail: string | null;
+  fromEmail: string;
+  sandboxMode: boolean;
+}
+
+export interface AlertSettingsResponse {
+  discord: DiscordAlertSettings;
+  email: EmailAlertSettings;
+}
+
 export interface LoadSamplesResponse {
   created: BaseMonitor[];
   skipped: number;
@@ -357,6 +377,22 @@ export const incidentsApi = {
     const query = status ? `?status=${encodeURIComponent(status)}` : '';
     return apiRequest<{ incidents: ApiIncidentWithMonitor[] }>(`/api/incidents${query}`);
   },
+};
+
+export const alertsApi = {
+  getSettings: () => apiRequest<AlertSettingsResponse>('/api/alerts/settings'),
+
+  updateDiscord: (payload: { webhookUrl?: string | null; enabled?: boolean }) =>
+    apiRequest<{ discord: DiscordAlertSettings }>('/api/alerts/discord', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  testDiscord: (webhookUrl?: string) =>
+    apiRequest<{ ok: boolean; status?: number; error?: string }>('/api/alerts/discord/test', {
+      method: 'POST',
+      body: JSON.stringify(webhookUrl ? { webhookUrl } : {}),
+    }),
 };
 
 export const statusApi = {
