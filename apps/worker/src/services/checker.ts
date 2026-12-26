@@ -1,4 +1,4 @@
-import type { CheckResult, Env, MonitorRow } from '../types';
+import type { CheckResult, Env, MonitorRow, ServerTelemetry } from '../types';
 import { generateId } from '../utils/crypto';
 import { validateMonitorUrl } from '../utils/ssrf';
 import { handleStateTransition, type TransitionOutcome } from './incidentEngine';
@@ -6,6 +6,7 @@ import { handleStateTransition, type TransitionOutcome } from './incidentEngine'
 const CONCURRENCY_BATCH_SIZE = 5;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_TIMEOUT_MS = 10_000;
+const MAX_TELEMETRY_BYTES = 16 * 1024; // 16 KB safety cap
 const USER_AGENT = 'Mozilla/5.0 (compatible; PulseWatch/1.0; +https://pulsewatch-chv.pages.dev)';
 const ACCEPT_HEADER = 'text/html,application/json,*/*;q=0.8';
 const KNOWN_SELF_WORKER_HOST = 'pulsewatch-worker.pulsewatch-yash.workers.dev';
@@ -25,6 +26,7 @@ export interface PingMonitorResult {
   latencyMs: number;
   checkedAt: string;
   errorMessage: string | null;
+  telemetry: ServerTelemetry | null;
   incidentOutcome: TransitionOutcome;
 }
 
@@ -110,6 +112,106 @@ function buildHttpStatusError(
   return `Unexpected HTTP ${statusCode}${text} (expected ${expectedStatus})`;
 }
 
+async function readBodyWithLimit(response: Response, maxBytes: number): Promise<string | null> {
+  if (!response.body) return null;
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          // Response exceeds safety limit — cancel stream and ignore telemetry
+          await reader.cancel().catch(() => {});
+          return null;
+        }
+        chunks.push(value);
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
+function asFiniteNumber(val: unknown): number | null {
+  return typeof val === 'number' && Number.isFinite(val) ? val : null;
+}
+
+function pickPercent(obj: Record<string, unknown>, keys: string[]): number | undefined {
+  for (const key of keys) {
+    const num = asFiniteNumber(obj[key]);
+    if (num !== null && num >= 0 && num <= 100) {
+      return Math.round(num * 10) / 10;
+    }
+  }
+  return undefined;
+}
+
+function pickNonNegative(
+  obj: Record<string, unknown>,
+  keys: string[],
+  roundInt = false
+): number | undefined {
+  for (const key of keys) {
+    const num = asFiniteNumber(obj[key]);
+    if (num !== null && num >= 0) {
+      return roundInt ? Math.round(num) : Math.round(num * 10) / 10;
+    }
+  }
+  return undefined;
+}
+
+function extractTelemetryFromObject(data: unknown): ServerTelemetry | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const obj = data as Record<string, unknown>;
+
+  const telemetry: ServerTelemetry = {};
+  const cpu = pickPercent(obj, ['cpu_percent', 'cpu']);
+  const memory = pickPercent(obj, ['memory_percent', 'memory', 'ram_percent']);
+  const disk = pickPercent(obj, ['disk_percent', 'disk']);
+  const activeUsers = pickNonNegative(obj, ['active_users', 'activeUsers'], true);
+  const dbLatencyMs = pickNonNegative(obj, ['db_latency_ms', 'dbLatencyMs']);
+
+  if (cpu !== undefined) telemetry.cpu_percent = cpu;
+  if (memory !== undefined) telemetry.memory_percent = memory;
+  if (disk !== undefined) telemetry.disk_percent = disk;
+  if (activeUsers !== undefined) telemetry.active_users = activeUsers;
+  if (dbLatencyMs !== undefined) telemetry.db_latency_ms = dbLatencyMs;
+
+  return Object.keys(telemetry).length > 0 ? telemetry : null;
+}
+
+/**
+ * Safely reads up to 16 KB of a 2xx JSON response and extracts recognized opt-in
+ * server telemetry fields. Returns null for non-JSON or unrecognized payloads.
+ */
+async function tryExtractTelemetry(response: Response): Promise<ServerTelemetry | null> {
+  if (response.status < 200 || response.status >= 300) return null;
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) return null;
+
+  try {
+    const bodyText = await readBodyWithLimit(response, MAX_TELEMETRY_BYTES);
+    if (!bodyText) return null;
+    const parsed = JSON.parse(bodyText) as unknown;
+    return extractTelemetryFromObject(parsed);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Probes a single HTTP monitor endpoint with SSRF checks, redirect following,
  * browser-compatible headers, and a strict 10-second AbortController timeout.
@@ -125,6 +227,7 @@ async function probeEndpoint(monitor: MonitorRow, selfHost?: string): Promise<Ch
       latencyMs: 0,
       isUp: false,
       errorMessage: `Blocked URL: ${initialValidation.reason || 'SSRF validation failed'}`,
+      telemetryJson: null,
       checkedAt,
     };
   }
@@ -140,6 +243,7 @@ async function probeEndpoint(monitor: MonitorRow, selfHost?: string): Promise<Ch
       latencyMs: 0,
       isUp: false,
       errorMessage: `Cloudflare Workers cannot self-ping the same worker domain (${targetHost}). Monitor an external endpoint instead.`,
+      telemetryJson: null,
       checkedAt,
     };
   }
@@ -167,6 +271,9 @@ async function probeEndpoint(monitor: MonitorRow, selfHost?: string): Promise<Ch
       statusCode === monitor.expected_status ||
       (monitor.expected_status === 200 && statusCode >= 200 && statusCode < 400);
 
+    // Layer 2: Opt-in telemetry extraction (non-blocking, max 16 KB)
+    const telemetry = isExpected ? await tryExtractTelemetry(response) : null;
+
     return {
       monitorId: monitor.id,
       statusCode,
@@ -181,6 +288,7 @@ async function probeEndpoint(monitor: MonitorRow, selfHost?: string): Promise<Ch
             targetHost,
             selfHost
           ),
+      telemetryJson: telemetry ? JSON.stringify(telemetry) : null,
       checkedAt,
     };
   } catch (error) {
@@ -191,6 +299,7 @@ async function probeEndpoint(monitor: MonitorRow, selfHost?: string): Promise<Ch
       latencyMs,
       isUp: false,
       errorMessage: formatErrorMessage(error, timeoutMs, targetHost, selfHost),
+      telemetryJson: null,
       checkedAt,
     };
   } finally {
@@ -214,8 +323,8 @@ export async function checkSingleMonitor(
   await db.batch([
     db
       .prepare(
-        `INSERT INTO checks (id, monitor_id, status_code, latency_ms, is_up, error_message, checked_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+        `INSERT INTO checks (id, monitor_id, status_code, latency_ms, is_up, error_message, telemetry_json, checked_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
       )
       .bind(
         generateId(),
@@ -224,6 +333,7 @@ export async function checkSingleMonitor(
         result.latencyMs,
         result.isUp ? 1 : 0,
         result.errorMessage,
+        result.telemetryJson,
         result.checkedAt
       ),
     db
@@ -250,6 +360,7 @@ export async function checkSingleMonitor(
     latencyMs: result.latencyMs,
     checkedAt: result.checkedAt,
     errorMessage: result.errorMessage,
+    telemetry: result.telemetryJson ? (JSON.parse(result.telemetryJson) as ServerTelemetry) : null,
     incidentOutcome,
   };
 }
@@ -301,6 +412,7 @@ export async function runScheduledChecks(env: Env): Promise<ScheduledCheckSummar
               outcome.reason instanceof Error
                 ? outcome.reason.message.slice(0, 280)
                 : 'Unexpected checker error',
+            telemetryJson: null,
             checkedAt: toSqliteUtcTimestamp(),
           },
         });
@@ -319,8 +431,8 @@ export async function runScheduledChecks(env: Env): Promise<ScheduledCheckSummar
 
     statements.push(
       env.DB.prepare(
-        `INSERT INTO checks (id, monitor_id, status_code, latency_ms, is_up, error_message, checked_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+        `INSERT INTO checks (id, monitor_id, status_code, latency_ms, is_up, error_message, telemetry_json, checked_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
       ).bind(
         generateId(),
         result.monitorId,
@@ -328,6 +440,7 @@ export async function runScheduledChecks(env: Env): Promise<ScheduledCheckSummar
         result.latencyMs,
         result.isUp ? 1 : 0,
         result.errorMessage,
+        result.telemetryJson,
         result.checkedAt
       )
     );

@@ -150,9 +150,24 @@ export interface ApiIncidentWithMonitor extends ApiIncident {
   diagnosis?: MonitorDiagnosis;
 }
 
+export interface ServerTelemetry {
+  cpu_percent?: number;
+  memory_percent?: number;
+  disk_percent?: number;
+  active_users?: number;
+  db_latency_ms?: number;
+}
+
+export interface TelemetryHistoryPoint {
+  checked_at: string;
+  telemetry: ServerTelemetry;
+}
+
 export interface MonitorMetricsResponse {
   range: MetricsRange;
   monitor: BaseMonitor;
+  latestTelemetry?: ServerTelemetry | null;
+  telemetryHistory?: TelemetryHistoryPoint[];
   diagnosis?: MonitorDiagnosis;
   summary: {
     totalChecks: number;
@@ -379,6 +394,8 @@ export const monitorsApi = {
     apiRequest<{
       monitor: BaseMonitor;
       latestCheck: ApiCheckLog | null;
+      latestTelemetry: ServerTelemetry | null;
+      telemetryHistory: TelemetryHistoryPoint[];
       diagnosis: MonitorDiagnosis;
     }>(`/api/monitors/${encodeURIComponent(id)}`),
 

@@ -58,6 +58,14 @@ export interface MonitorRow {
   created_at: string;
 }
 
+export interface ServerTelemetry {
+  cpu_percent?: number;
+  memory_percent?: number;
+  disk_percent?: number;
+  active_users?: number;
+  db_latency_ms?: number;
+}
+
 export interface CheckRow {
   id: string;
   monitor_id: string;
@@ -65,6 +73,7 @@ export interface CheckRow {
   latency_ms: number;
   is_up: number;
   error_message: string | null;
+  telemetry_json: string | null;
   checked_at: string;
 }
 
@@ -89,6 +98,7 @@ export interface CheckResult {
   latencyMs: number;
   isUp: boolean;
   errorMessage: string | null;
+  telemetryJson: string | null;
   checkedAt: string;
 }
 

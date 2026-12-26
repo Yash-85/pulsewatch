@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth';
 import { checkSingleMonitor } from '../services/checker';
-import { analyzeMonitorHealth } from '../services/diagnostics';
+import { analyzeMonitorHealth, parseTelemetryJson } from '../services/diagnostics';
 import type { AppEnv, CheckRow, IncidentRow, MetricsRange, MonitorRow } from '../types';
 import { generateId } from '../utils/crypto';
 import { validateMonitorUrl } from '../utils/ssrf';
@@ -512,7 +512,7 @@ monitorRoutes.get('/:id', async (c) => {
   }
 
   const { results: recentRows } = await c.env.DB.prepare(
-    `SELECT id, monitor_id, status_code, latency_ms, is_up, error_message, checked_at
+    `SELECT id, monitor_id, status_code, latency_ms, is_up, error_message, telemetry_json, checked_at
      FROM checks
      WHERE monitor_id = ?1
      ORDER BY checked_at DESC
@@ -525,9 +525,22 @@ monitorRoutes.get('/:id', async (c) => {
   const latestCheck = recentChecks[0] ?? null;
   const diagnosis = analyzeMonitorHealth(latestCheck, recentChecks);
 
+  const telemetryHistory = [...recentChecks]
+    .reverse()
+    .map((row) => {
+      const telemetry = parseTelemetryJson(row.telemetry_json);
+      return telemetry ? { checked_at: row.checked_at, telemetry } : null;
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  const latestTelemetry =
+    telemetryHistory.length > 0 ? telemetryHistory[telemetryHistory.length - 1].telemetry : null;
+
   return c.json({
     monitor: { ...monitor, is_active: monitor.is_active === 1 },
     latestCheck: latestCheck ? { ...latestCheck, is_up: latestCheck.is_up === 1 } : null,
+    latestTelemetry,
+    telemetryHistory,
     diagnosis,
   });
 });
@@ -568,7 +581,7 @@ monitorRoutes.get('/:id/metrics', async (c) => {
       .bind(id, offset)
       .all<CheckRow>(),
     c.env.DB.prepare(
-      `SELECT id, monitor_id, status_code, latency_ms, is_up, error_message, checked_at
+      `SELECT id, monitor_id, status_code, latency_ms, is_up, error_message, telemetry_json, checked_at
        FROM checks
        WHERE monitor_id = ?1
        ORDER BY checked_at DESC
@@ -600,9 +613,22 @@ monitorRoutes.get('/:id/metrics', async (c) => {
   const latestCheck = recentList[0] ?? null;
   const diagnosis = analyzeMonitorHealth(latestCheck, recentList);
 
+  const telemetryHistory = [...recentList]
+    .reverse()
+    .map((row) => {
+      const telemetry = parseTelemetryJson(row.telemetry_json);
+      return telemetry ? { checked_at: row.checked_at, telemetry } : null;
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  const latestTelemetry =
+    telemetryHistory.length > 0 ? telemetryHistory[telemetryHistory.length - 1].telemetry : null;
+
   return c.json({
     range,
     monitor: { ...monitor, is_active: monitor.is_active === 1 },
+    latestTelemetry,
+    telemetryHistory,
     diagnosis,
     summary: {
       totalChecks,

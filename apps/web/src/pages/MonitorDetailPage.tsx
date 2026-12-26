@@ -30,6 +30,7 @@ import {
 import { HealthChecksTable } from '../components/monitors/HealthChecksTable';
 import { IncidentTimeline } from '../components/monitors/IncidentTimeline';
 import { RootCauseAdvisorCard } from '../components/monitors/RootCauseAdvisorCard';
+import { ServerTelemetryPanel } from '../components/monitors/ServerTelemetryPanel';
 import { AddMonitorModal } from '../components/monitors/AddMonitorModal';
 import { PingResultToast, type PingToastState } from '../components/ui/PingResultToast';
 
@@ -415,6 +416,13 @@ export function MonitorDetailPage() {
 
         {/* Root-Cause & Scaling Advisor */}
         <RootCauseAdvisorCard diagnosis={data?.diagnosis} loading={loading} />
+
+        {/* Layer 2: Opt-In Server Telemetry */}
+        <ServerTelemetryPanel
+          latestTelemetry={data?.latestTelemetry}
+          telemetryHistory={data?.telemetryHistory}
+          loading={loading}
+        />
 
         {/* 60% / 40% Split: Recent Check Logs & Incident Timeline */}
         <section

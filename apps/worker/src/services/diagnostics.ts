@@ -1,3 +1,5 @@
+import type { ServerTelemetry } from '../types';
+
 export type DiagnosisSeverity = 'healthy' | 'warning' | 'critical';
 
 export interface MonitorDiagnosis {
@@ -13,7 +15,140 @@ export interface DiagnosticCheckInput {
   latency_ms: number;
   is_up: boolean | number;
   error_message: string | null;
+  telemetry_json?: string | null;
+  telemetry?: ServerTelemetry | null;
   checked_at?: string;
+}
+
+export function parseTelemetryJson(raw: string | null | undefined): ServerTelemetry | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const obj = parsed as ServerTelemetry;
+    const hasField =
+      typeof obj.cpu_percent === 'number' ||
+      typeof obj.memory_percent === 'number' ||
+      typeof obj.disk_percent === 'number' ||
+      typeof obj.active_users === 'number' ||
+      typeof obj.db_latency_ms === 'number';
+    return hasField ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+const CPU_CRITICAL_PCT = 85;
+const MEMORY_CRITICAL_PCT = 85;
+const DISK_CRITICAL_PCT = 85;
+const HIGH_USERS_THRESHOLD = 500;
+const DB_LATENCY_BOTTLENECK_MS = 300;
+
+function evaluateServerTelemetry(telemetry: ServerTelemetry): MonitorDiagnosis | null {
+  const cpu = telemetry.cpu_percent;
+  const mem = telemetry.memory_percent;
+  const disk = telemetry.disk_percent;
+  const users = telemetry.active_users;
+  const dbMs = telemetry.db_latency_ms;
+
+  const secondaryNotes: string[] = [];
+  const extraRecs: string[] = [];
+
+  if (mem !== undefined && mem >= MEMORY_CRITICAL_PCT) {
+    secondaryNotes.push(`RAM ${mem}%`);
+    extraRecs.push('Increase RAM limits and profile heap allocations for memory leaks before OOM occurs.');
+  }
+  if (disk !== undefined && disk >= DISK_CRITICAL_PCT) {
+    secondaryNotes.push(`Disk ${disk}%`);
+    extraRecs.push('Expand disk storage, enable log rotation, and prune old build/log artifacts.');
+  }
+  if (dbMs !== undefined && dbMs >= DB_LATENCY_BOTTLENECK_MS) {
+    secondaryNotes.push(`DB latency ${dbMs} ms`);
+    extraRecs.push('Profile slow database queries, add Redis/edge caching, or scale DB connection pools.');
+  }
+
+  // Rule 1: CPU >= 85% + Active Users >= 500
+  if (cpu !== undefined && cpu >= CPU_CRITICAL_PCT && users !== undefined && users >= HIGH_USERS_THRESHOLD) {
+    const also = secondaryNotes.length > 0 ? ` Concurrent pressure detected: ${secondaryNotes.join(', ')}.` : '';
+    return {
+      category: 'CPU Saturated Under High Traffic',
+      severity: 'warning',
+      likelyCause: `CPU utilization reached ${cpu}% with ${users.toLocaleString()} active users.${also}`,
+      resourceFocus: 'Horizontal Compute Scaling',
+      recommendations: [
+        'Add application server instances or enable horizontal auto-scaling to distribute concurrent load.',
+        'Offload static reads and cacheable API responses to a CDN or edge cache.',
+        ...extraRecs.slice(0, 2),
+      ],
+    };
+  }
+
+  // Rule 2: CPU >= 85% (low or unknown users)
+  if (cpu !== undefined && cpu >= CPU_CRITICAL_PCT) {
+    const also = secondaryNotes.length > 0 ? ` Concurrent pressure detected: ${secondaryNotes.join(', ')}.` : '';
+    return {
+      category: 'High CPU Utilization',
+      severity: 'warning',
+      likelyCause: `CPU usage is critically high at ${cpu}%${users !== undefined ? ` with ${users.toLocaleString()} active users` : ''}.${also}`,
+      resourceFocus: 'CPU & Background Jobs',
+      recommendations: [
+        'Profile CPU-heavy request handlers and background jobs for blocking loops or expensive serialization.',
+        'Upgrade the instance vCPU tier or move batch workloads to async queues.',
+        ...extraRecs.slice(0, 2),
+      ],
+    };
+  }
+
+  // Rule 3: Memory >= 85%
+  if (mem !== undefined && mem >= MEMORY_CRITICAL_PCT) {
+    const other = [
+      disk !== undefined && disk >= DISK_CRITICAL_PCT ? `Disk ${disk}%` : null,
+      dbMs !== undefined && dbMs >= DB_LATENCY_BOTTLENECK_MS ? `DB latency ${dbMs} ms` : null,
+    ].filter(Boolean);
+    return {
+      category: 'Memory Pressure / OOM Risk',
+      severity: 'warning',
+      likelyCause: `Memory (RAM) usage reached ${mem}%, putting the process at imminent risk of the OS OOM-killer.${other.length ? ` Also observed: ${other.join(', ')}.` : ''}`,
+      resourceFocus: 'Server RAM & Heap Profiling',
+      recommendations: [
+        'Increase server or container RAM limits to restore safe headroom.',
+        'Capture heap snapshots and inspect for unbounded caches, retained closures, or memory leaks.',
+        'Configure graceful worker restarts and memory alerts ahead of OOM crashes.',
+      ],
+    };
+  }
+
+  // Rule 4: Disk >= 85%
+  if (disk !== undefined && disk >= DISK_CRITICAL_PCT) {
+    return {
+      category: 'Storage Capacity Warning',
+      severity: 'warning',
+      likelyCause: `Disk usage reached ${disk}%, risking write failures, crashed databases, or stalled deployments.`,
+      resourceFocus: 'Disk Volume & Log Rotation',
+      recommendations: [
+        'Expand the attached disk volume or move media/uploads to object storage (R2/S3).',
+        'Enable automated log rotation and compression for application and reverse-proxy logs.',
+        'Prune unused Docker images, build caches, and temporary artifacts.',
+      ],
+    };
+  }
+
+  // Rule 5: DB Latency >= 300 ms
+  if (dbMs !== undefined && dbMs >= DB_LATENCY_BOTTLENECK_MS) {
+    return {
+      category: 'Database Query Bottleneck',
+      severity: 'warning',
+      likelyCause: `Database latency reached ${dbMs} ms (above the ${DB_LATENCY_BOTTLENECK_MS} ms threshold), indicating slow queries or pool contention.`,
+      resourceFocus: 'Database Indexes, Pooling & Cache',
+      recommendations: [
+        'Profile slow queries with EXPLAIN ANALYZE and add missing composite indexes.',
+        'Introduce Redis, KV, or in-memory caching for hot read paths.',
+        'Scale database connection pool capacity or upgrade the database compute tier.',
+      ],
+    };
+  }
+
+  return null;
 }
 
 export interface DiagnosticIncidentInput {
@@ -230,6 +365,15 @@ export function analyzeMonitorHealth(
   const isUp = latestCheck.is_up === true || latestCheck.is_up === 1;
   if (!isUp) {
     return classifyFailure(latestCheck.status_code, latestCheck.error_message || '');
+  }
+
+  // UP — evaluate Layer 2 server telemetry rules first when present
+  const telemetry = latestCheck.telemetry ?? parseTelemetryJson(latestCheck.telemetry_json);
+  if (telemetry) {
+    const telemetryDiagnosis = evaluateServerTelemetry(telemetry);
+    if (telemetryDiagnosis) {
+      return telemetryDiagnosis;
+    }
   }
 
   // UP — check for high or climbing latency saturation
