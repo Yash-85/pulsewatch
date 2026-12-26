@@ -80,6 +80,14 @@ export interface UpdateMonitorInput {
   is_active?: boolean;
 }
 
+export interface PingMonitorResponse {
+  status: 'UP' | 'DOWN';
+  statusCode: number | null;
+  latencyMs: number;
+  checkedAt: string;
+  errorMessage: string | null;
+}
+
 export interface ApiCheckLog {
   id: string;
   monitor_id: string;
@@ -317,6 +325,11 @@ export const monitorsApi = {
   remove: (id: string) =>
     apiRequest<{ deleted: boolean; id: string }>(`/api/monitors/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+    }),
+
+  ping: (id: string) =>
+    apiRequest<PingMonitorResponse>(`/api/monitors/${encodeURIComponent(id)}/ping`, {
+      method: 'POST',
     }),
 
   metrics: (id: string, range: MetricsRange = '24h') =>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, MoreHorizontal, Pause, Play, Plus, Radio, Trash2 } from 'lucide-react';
+import { Eye, Loader2, MoreHorizontal, Pause, Play, Plus, Radio, Trash2, Zap } from 'lucide-react';
 import type { ApiMonitor } from '../../lib/api';
 import { formatRelativeTime } from '../../lib/format';
 import { MethodBadge, StatusBadge, type BadgeStatus } from '../ui/Badge';
@@ -23,6 +23,8 @@ interface MonitorsTableProps {
   searchQuery: string;
   loading?: boolean;
   showInlineActions?: boolean;
+  pingingId?: string | null;
+  onPing?: (monitor: ApiMonitor) => Promise<void>;
   onToggleActive: (monitor: ApiMonitor) => Promise<void>;
   onDelete: (monitor: ApiMonitor) => Promise<void>;
   onAddClick: () => void;
@@ -40,6 +42,8 @@ export function MonitorsTable({
   searchQuery,
   loading = false,
   showInlineActions = false,
+  pingingId = null,
+  onPing,
   onToggleActive,
   onDelete,
   onAddClick,
@@ -246,7 +250,26 @@ export function MonitorsTable({
                       onClick={(e) => e.stopPropagation()}
                     >
                       {showInlineActions ? (
-                        <div className="inline-flex items-center justify-end gap-1">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {onPing && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={isBusy || pingingId === m.id}
+                              onClick={() => void onPing(m)}
+                              className="px-2.5 py-1 text-label-md"
+                            >
+                              {pingingId === m.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Zap
+                                  className="w-3.5 h-3.5 text-electric-indigo"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{pingingId === m.id ? 'Pinging…' : 'Ping Now'}</span>
+                            </Button>
+                          )}
                           <Button
                             variant="icon"
                             disabled={isBusy}
@@ -274,7 +297,26 @@ export function MonitorsTable({
                           </Button>
                         </div>
                       ) : (
-                        <>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {onPing && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={isBusy || pingingId === m.id}
+                              onClick={() => void onPing(m)}
+                              className="px-2.5 py-1 text-label-md"
+                            >
+                              {pingingId === m.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Zap
+                                  className="w-3.5 h-3.5 text-electric-indigo"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{pingingId === m.id ? 'Pinging…' : 'Ping Now'}</span>
+                            </Button>
+                          )}
                           <Button
                             variant="icon"
                             disabled={isBusy}
@@ -340,7 +382,7 @@ export function MonitorsTable({
                               </div>
                             </>
                           )}
-                        </>
+                        </div>
                       )}
                     </td>
                   </tr>

@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   Download,
+  Loader2,
   Pause,
   Play,
   SlidersHorizontal,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import {
   ApiError,
@@ -28,6 +30,7 @@ import {
 import { HealthChecksTable } from '../components/monitors/HealthChecksTable';
 import { IncidentTimeline } from '../components/monitors/IncidentTimeline';
 import { AddMonitorModal } from '../components/monitors/AddMonitorModal';
+import { PingResultToast, type PingToastState } from '../components/ui/PingResultToast';
 
 function csvEscape(value: string | number | null | undefined): string {
   const str = value === null || value === undefined ? '' : String(value);
@@ -47,6 +50,8 @@ export function MonitorDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
+  const [pinging, setPinging] = useState(false);
+  const [pingToast, setPingToast] = useState<PingToastState | null>(null);
 
   const loadMetrics = useCallback(async () => {
     if (!id) return;
@@ -77,6 +82,30 @@ export function MonitorDetailPage() {
       isSpike: !pt.is_up,
     }));
   }, [data, range]);
+
+  const handlePingNow = async () => {
+    if (!data) return;
+    setPinging(true);
+    try {
+      const result = await monitorsApi.ping(data.monitor.id);
+      setPingToast({ monitorName: data.monitor.name, result });
+      await loadMetrics();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return;
+      setPingToast({
+        monitorName: data.monitor.name,
+        result: {
+          status: 'DOWN',
+          statusCode: null,
+          latencyMs: 0,
+          checkedAt: new Date().toISOString(),
+          errorMessage: err instanceof Error ? err.message : 'Manual ping failed.',
+        },
+      });
+    } finally {
+      setPinging(false);
+    }
+  };
 
   const handleToggleActive = async () => {
     if (!data) return;
@@ -220,6 +249,15 @@ export function MonitorDetailPage() {
         right={
           monitor && (
             <>
+              <Button variant="secondary" disabled={pinging || actionBusy} onClick={() => void handlePingNow()}>
+                {pinging ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-electric-indigo" aria-hidden="true" />
+                ) : (
+                  <Zap className="w-3.5 h-3.5 text-electric-indigo" aria-hidden="true" />
+                )}
+                <span>{pinging ? 'Pinging…' : 'Ping Now'}</span>
+              </Button>
+
               <Button variant="secondary" disabled={actionBusy} onClick={() => void handleToggleActive()}>
                 {monitor.is_active ? (
                   <>
@@ -263,6 +301,12 @@ export function MonitorDetailPage() {
       />
 
       <main className="flex-1 p-4 sm:p-6 flex flex-col gap-4 sm:gap-6 min-w-0">
+        <PingResultToast
+          toast={pingToast}
+          onDismiss={() => setPingToast(null)}
+          variant="inline"
+        />
+
         {/* Stats Strip */}
         <section
           aria-label="Monitor key metrics"

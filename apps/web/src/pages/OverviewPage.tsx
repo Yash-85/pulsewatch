@@ -17,6 +17,7 @@ import { KpiSparkline } from '../components/charts/KpiSparkline';
 import { GlobalLatencyChart } from '../components/charts/GlobalLatencyChart';
 import { MonitorsTable } from '../components/monitors/MonitorsTable';
 import { AddMonitorModal } from '../components/monitors/AddMonitorModal';
+import { PingResultToast, type PingToastState } from '../components/ui/PingResultToast';
 
 const AUTO_REFRESH_MS = 30_000;
 
@@ -29,6 +30,8 @@ export function OverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [pingingId, setPingingId] = useState<string | null>(null);
+  const [pingToast, setPingToast] = useState<PingToastState | null>(null);
 
   const loadData = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
@@ -112,6 +115,29 @@ export function OverviewPage() {
   const handleDeleteMonitor = async (monitor: ApiMonitor) => {
     await monitorsApi.remove(monitor.id);
     await loadData(false);
+  };
+
+  const handlePingMonitor = async (monitor: ApiMonitor) => {
+    setPingingId(monitor.id);
+    try {
+      const result = await monitorsApi.ping(monitor.id);
+      setPingToast({ monitorName: monitor.name, result });
+      await loadData(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return;
+      setPingToast({
+        monitorName: monitor.name,
+        result: {
+          status: 'DOWN',
+          statusCode: null,
+          latencyMs: 0,
+          checkedAt: new Date().toISOString(),
+          errorMessage: err instanceof Error ? err.message : 'Manual ping failed.',
+        },
+      });
+    } finally {
+      setPingingId(null);
+    }
   };
 
   const headerTone = kpis.downMonitors > 0 ? 'down' : 'up';
@@ -300,11 +326,15 @@ export function OverviewPage() {
           monitors={monitors}
           searchQuery={searchQuery}
           loading={loading}
+          pingingId={pingingId}
+          onPing={handlePingMonitor}
           onToggleActive={handleToggleActive}
           onDelete={handleDeleteMonitor}
           onAddClick={() => setAddModalOpen(true)}
         />
       </main>
+
+      <PingResultToast toast={pingToast} onDismiss={() => setPingToast(null)} />
 
       {addModalOpen && (
         <AddMonitorModal

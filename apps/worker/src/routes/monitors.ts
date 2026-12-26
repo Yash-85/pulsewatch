@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth';
-import { runImmediateCheck } from '../services/checker';
+import { checkSingleMonitor } from '../services/checker';
 import type { AppEnv, CheckRow, IncidentRow, MetricsRange, MonitorRow } from '../types';
 import { generateId } from '../utils/crypto';
 import { validateMonitorUrl } from '../utils/ssrf';
@@ -204,8 +204,15 @@ monitorRoutes.post('/', async (c) => {
     return c.json({ error: 'Failed to retrieve created monitor.' }, 500);
   }
 
-  // Trigger one immediate initial check
-  const initialCheck = await runImmediateCheck(c.env, createdMonitor);
+  // Trigger one immediate initial check using the shared check engine
+  const selfHost = (() => {
+    try {
+      return new URL(c.req.url).hostname;
+    } catch {
+      return undefined;
+    }
+  })();
+  const initialCheck = await checkSingleMonitor(c.env.DB, c.env, createdMonitor, { selfHost });
 
   const updatedMonitor = await c.env.DB.prepare(
     `SELECT id, workspace_id, name, url, method, expected_status, timeout_ms, is_active, last_status, last_checked_at, created_at
@@ -304,6 +311,43 @@ monitorRoutes.patch('/:id', async (c) => {
 
   return c.json({
     monitor: updated ? { ...updated, is_active: updated.is_active === 1 } : null,
+  });
+});
+
+// POST /api/monitors/:id/ping — run an immediate manual health check
+monitorRoutes.post('/:id/ping', async (c) => {
+  const workspaceId = c.get('workspaceId');
+  const id = c.req.param('id');
+
+  const monitor = await c.env.DB.prepare(
+    `SELECT id, workspace_id, name, url, method, expected_status, timeout_ms, is_active, last_status, last_checked_at, created_at
+     FROM monitors
+     WHERE id = ?1 AND workspace_id = ?2
+     LIMIT 1`
+  )
+    .bind(id, workspaceId)
+    .first<MonitorRow>();
+
+  if (!monitor) {
+    return c.json({ error: 'Monitor not found.' }, 404);
+  }
+
+  const selfHost = (() => {
+    try {
+      return new URL(c.req.url).hostname;
+    } catch {
+      return undefined;
+    }
+  })();
+
+  const result = await checkSingleMonitor(c.env.DB, c.env, monitor, { selfHost });
+
+  return c.json({
+    status: result.status,
+    statusCode: result.statusCode,
+    latencyMs: result.latencyMs,
+    checkedAt: result.checkedAt,
+    errorMessage: result.errorMessage,
   });
 });
 
